@@ -10,12 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true  # necessário para shell_login.data
+        # sem lfs: true
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Baixar assets do jogo (shell_login.data)
+        run: node web/fetch-assets.cjs
 
       - uses: actions/setup-java@v4
         with:
