@@ -8,18 +8,22 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        # sem lfs: true
 
-      - uses: actions/setup-node@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        # Importante: NÃO usar lfs: true (o objeto LFS do shell_login.data não está no servidor)
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 20
 
       - name: Baixar assets do jogo (shell_login.data)
         run: node web/fetch-assets.cjs
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
@@ -27,18 +31,32 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install & sync
-        working-directory: mobile
+      - name: Preparar wrapper Capacitor (se não existir)
         run: |
-          npm ci
-          npx cap sync android
+          if [ ! -d "mobile" ]; then
+            mkdir -p mobile
+            cd mobile
+            npm init -y
+            npm install @capacitor/core @capacitor/cli @capacitor/android
+            npx cap init "MU Online Solo Classic" com.hulldev.musoloclassic --web-dir ../web
+            npx cap add android
+          else
+            cd mobile
+            npm ci || npm install
+          fi
+
+      - name: Sincronizar web -> Android
+        working-directory: mobile
+        run: npx cap sync android
 
       - name: Build APK (debug)
         working-directory: mobile/android
-        run: ./gradlew assembleDebug
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
+          name: mu-solo-android-debug
           path: mobile/android/app/build/outputs/apk/debug/*.apk
